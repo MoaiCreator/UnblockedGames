@@ -56,27 +56,44 @@ function slug(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
+// Example ad campaigns from made-up advertisers. Links go to example.com (a reserved test domain).
+const ADS = [
+  { advertiser: 'Brew & Bloom Café', title: 'First date? Coffee’s on us', body: 'Two flat whites for the price of one when you show this ad.', cta: 'Get the offer', url: 'https://example.com/brew-and-bloom' },
+  { advertiser: 'Lantern Cinema Club', title: 'Late-night films for two', body: 'Members’ screenings every Friday. Bring a date.', cta: 'See what’s on', url: 'https://example.com/lantern', target_min_age: 18, target_max_age: 30 },
+  { advertiser: 'Trailhead Outdoors', title: 'Weekend hikes near London', body: 'Small guided groups, all levels welcome.', cta: 'Book a hike', url: 'https://example.com/trailhead', target_city: 'London' },
+  { advertiser: 'Pasta Social', title: 'Cook dinner together', body: 'Fresh pasta classes for couples and singles.', cta: 'Find a class', url: 'https://example.com/pasta-social' },
+];
+
 export function seed(db) {
   const passwordHash = hashPassword(DEMO_PASSWORD);
   const insert = db.prepare(
-    `INSERT OR IGNORE INTO users (email, password_hash, name, birthdate, gender, interested_in, city, bio)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO users (email, password_hash, name, birthdate, gender, interested_in, city, bio, coins, terms_accepted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const idOf = (email) => db.prepare('SELECT id FROM users WHERE email = ?').get(email).id;
 
   return transaction(db, () => {
-    const add = (email, person) => {
+    const add = (email, person, coins = 0) => {
       const p = validateProfile({ ...person, birthdate: birthdateForAge(person.age) });
-      insert.run(email, passwordHash, p.name, p.birthdate, p.gender, p.interested_in, p.city, p.bio);
+      insert.run(email, passwordHash, p.name, p.birthdate, p.gender, p.interested_in, p.city, p.bio, coins, Date.now());
       return idOf(email);
     };
-    const demoId = add(DEMO_EMAIL, DEMO_USER);
+    const demoId = add(DEMO_EMAIL, DEMO_USER, 250);
     let created = 0;
     for (const person of PEOPLE) {
       const id = add(`${slug(person.name)}@spark.test`, person);
       created += 1;
       if (person.likesDemo) {
         db.prepare('INSERT OR IGNORE INTO swipes (user_id, target_id, liked) VALUES (?, ?, 1)').run(id, demoId);
+      }
+    }
+    if (db.prepare('SELECT COUNT(*) AS n FROM ads').get().n === 0) {
+      const ins = db.prepare(
+        `INSERT INTO ads (advertiser, title, body, cta, url, target_min_age, target_max_age, target_city)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      for (const a of ADS) {
+        ins.run(a.advertiser, a.title, a.body, a.cta, a.url, a.target_min_age ?? null, a.target_max_age ?? null, a.target_city ?? null);
       }
     }
     return { demoId, people: created };
@@ -89,4 +106,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   db.close();
   console.log(`Seeded ${people} demo people.`);
   console.log(`Log in with ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
+  console.log(`To use the admin panel, start the server with ADMIN_EMAILS=${DEMO_EMAIL}`);
 }

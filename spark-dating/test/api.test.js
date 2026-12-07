@@ -70,6 +70,7 @@ async function register(base, overrides = {}) {
     interested_in: ['man'],
     city: 'London',
     bio: 'Hi there',
+    accept_terms: true,
     ...overrides,
   };
   const res = await c.post('/api/auth/register', body);
@@ -144,6 +145,7 @@ describe('API', () => {
         birthdate: birthdate(30),
         gender: 'man',
         interested_in: ['woman', 'woman'],
+        accept_terms: true,
       });
       assert.equal(res.status, 201);
       assert.equal(res.data.user.email, 'jamie@example.com');
@@ -160,7 +162,7 @@ describe('API', () => {
 
     test('rejects people under 18, impossible dates and bad input', async () => {
       const c = new Client(ctx.base);
-      const base = { email: 'kid@example.com', password: 'longenough', name: 'K', gender: 'man', interested_in: ['woman'] };
+      const base = { email: 'kid@example.com', password: 'longenough', name: 'K', gender: 'man', interested_in: ['woman'], accept_terms: true };
       const cases = [
         [{ birthdate: birthdate(17) }, /18/],
         [{ birthdate: latestBirthdateForAge(18).replace(/^(\d{4})/, (y) => String(Number(y) + 1)) }, /18/],
@@ -190,6 +192,7 @@ describe('API', () => {
         birthdate: latestBirthdateForAge(18),
         gender: 'nonbinary',
         interested_in: ['man'],
+        accept_terms: true,
       });
       assert.equal(res.status, 201, JSON.stringify(res.data));
       assert.equal(res.data.user.age, 18);
@@ -206,6 +209,7 @@ describe('API', () => {
         birthdate: birthdate(22),
         gender: 'man',
         interested_in: ['woman'],
+        accept_terms: true,
       });
       assert.equal(res.status, 409);
     });
@@ -347,7 +351,7 @@ describe('API', () => {
       assert.ok(!ids.includes(notIntoMe.user.id));
 
       const card = res.data.profiles.find((p) => p.id === fits.user.id);
-      assert.deepEqual(Object.keys(card).sort(), ['age', 'bio', 'city', 'gender', 'id', 'name', 'photo_url']);
+      assert.deepEqual(Object.keys(card).sort(), ['age', 'bio', 'city', 'gender', 'id', 'name', 'photo_url', 'super_liked_me']);
     });
 
     test('age filters work and are validated', async () => {

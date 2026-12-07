@@ -107,6 +107,68 @@ export function validateAgeRange(query) {
   return { min, max };
 }
 
+function optionalAge(v, field) {
+  if (v === undefined || v === null || v === '') return null;
+  const n = typeof v === 'string' && /^\d{1,3}$/.test(v) ? Number(v) : v;
+  if (!Number.isInteger(n) || n < MIN_AGE || n > 120) throw new ValidationError(`${field} must be between ${MIN_AGE} and 120`);
+  return n;
+}
+
+function httpUrl(v, field) {
+  const s = str(v, field, { min: 1, max: 500 });
+  let u;
+  try {
+    u = new URL(s);
+  } catch {
+    throw new ValidationError(`${field} must be a full web address starting with https://`);
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') {
+    throw new ValidationError(`${field} must be a full web address starting with https://`);
+  }
+  return u.href;
+}
+
+/** Ad campaigns created by admins. */
+export function validateAd(body, { partial = false } = {}) {
+  const out = {};
+  const has = (k) => body[k] !== undefined;
+  if (!partial || has('advertiser')) out.advertiser = str(body.advertiser, 'advertiser', { min: 1, max: 80 });
+  if (!partial || has('title')) out.title = str(body.title, 'title', { min: 1, max: 80 });
+  if (!partial || has('body')) out.body = str(body.body, 'body', { max: 200, required: false });
+  if (!partial || has('cta')) out.cta = str(body.cta, 'cta', { min: 1, max: 30 });
+  if (!partial || has('url')) out.url = httpUrl(body.url, 'url');
+  if (!partial || has('target_min_age')) out.target_min_age = optionalAge(body.target_min_age, 'target_min_age');
+  if (!partial || has('target_max_age')) out.target_max_age = optionalAge(body.target_max_age, 'target_max_age');
+  if (!partial || has('target_city')) {
+    const c = body.target_city === null ? '' : str(body.target_city, 'target_city', { max: 80, required: false });
+    out.target_city = c || null;
+  }
+  if (!partial || has('active')) {
+    if (!partial && body.active === undefined) out.active = 1;
+    else if (typeof body.active !== 'boolean') throw new ValidationError('active must be true or false');
+    else out.active = body.active ? 1 : 0;
+  }
+  return out;
+}
+
+export const REMOVAL_KINDS = {
+  delete_account: 'Delete my account and data',
+  remove_photo: 'Remove a photo or profile that shows me',
+  remove_info: 'Remove or correct specific information',
+  other: 'Something else',
+};
+
+export function validateRemovalRequest(body) {
+  const name = str(body.name, 'name', { min: 1, max: 100 });
+  const email = validateEmail(body.email);
+  if (typeof body.kind !== 'string' || !Object.hasOwn(REMOVAL_KINDS, body.kind)) {
+    throw new ValidationError('choose what you want removed');
+  }
+  const details = str(body.details, 'details', { min: 10, max: 2000 });
+  if (body.confirm !== true) throw new ValidationError('please confirm the information is accurate');
+  return { name, email, kind: body.kind, details };
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 
 /**

@@ -1,38 +1,102 @@
 # Spark — a dating site
 
-A small but complete dating site: people sign up, set up a profile with a photo, swipe on each other, match when the like is mutual, and chat. It also has blocking, reporting and account deletion.
+A complete dating site: people sign up, add a photo, swipe, match when the like is mutual and chat. It earns money through energy, coins, Super Likes, Boosts, a paid Spark Plus pass and ads. It has Terms of Service, a Privacy Policy, a removal request form, safety screening and an admin dashboard.
 
 - **Back end:** Node.js + Express 5, with SQLite through Node's built-in `node:sqlite` (no database server to install)
 - **Front end:** plain HTML, CSS and JavaScript — no build step
 - **Only one dependency:** `express`
 
-## Features
-
-- **Accounts** — sign up, log in, log out, change password (logs out your other devices), delete your account and everything in it
-- **18+ only** — birthdays are checked on the server, including leap-day edge cases
-- **Profiles** — name, birthday (shown as age), gender, who you want to see, city, bio and a photo
-- **Photos** — shrunk in the browser to 1080 px before upload; the server only accepts real JPEG / PNG / WebP files (checked by their bytes, not their name)
-- **Discover** — swipe by dragging the card, tapping the buttons or using ← → keys; filter by age. People only see each other when **both** people's preferences fit
-- **Matches** — a match happens only when both people like each other
-- **Chat** — messages update every 3 seconds while a chat is open
-- **Safety** — unmatch, block (you disappear for each other everywhere) and report (also blocks)
-- **Works on phones** — bottom tab bar, touch swiping, keyboard-friendly chat
-
 ## Run it
 
-You need **Node.js 22.13 or newer**.
+You need **Node.js 22.13 or newer** (`node -v` to check).
 
 ```bash
 npm install
-npm run seed     # optional: adds 12 demo people
+npm run seed     # optional: 12 demo people and 4 example ads
 npm start        # then open http://localhost:3000
 ```
 
-> Don't open `public/index.html` by double-clicking it — Spark has a server behind it, so it only works at `http://localhost:3000` after `npm start`. Check your Node version with `node -v`.
+> Don't open `public/index.html` by double-clicking it — Spark has a server behind it, so it only works at `http://localhost:3000` after `npm start`.
 
 Demo login after seeding: **demo@spark.test** / **sparkdemo123**. A few demo people have already liked this account, so liking them back makes a match straight away.
 
-`npm run dev` restarts the server when you change a file.
+To open the admin dashboard with the demo account:
+
+```bash
+ADMIN_EMAILS=demo@spark.test npm start
+```
+
+Then use the account menu (your picture, top right) → **Admin dashboard**.
+
+## What's in it
+
+**Dating**
+- Sign up (18+ only, checked on the server), profile with photo, age, city and bio
+- Discover: drag cards or use Pass / Super Like / Like / Boost buttons, or the ← ↑ → keys
+- Filters dropdown (age range, only people with photos)
+- Matches only when both people like each other; chat updates every 3 seconds
+- Unmatch, block and report from the chat menu
+
+**Money**
+- **Energy** — each like costs 1; free users hold 20 and get 1 back every 6 minutes
+- **Coins** — packs of 100 / 550 / 1,200 for £0.99 / £4.99 / £9.99; new users get 30 free
+- **Super Like** (25 coins) — you appear first for them, with a star
+- **Boost** (100 coins) — top of other people's Discover for 30 minutes
+- **Energy refill** (40 coins)
+- **Spark Plus** (£7.99 for 30 days, doesn't auto-renew) — unlimited likes, see who likes you, no ads
+- **Likes page** — free users see how many people like them, but not who (names never reach their browser)
+- **Ads** — a sponsored card every 5 profiles and a banner on Chats, for free users only
+
+Change any of these numbers in `src/economy.js`.
+
+**Privacy and policies**
+- Terms of Service at `/terms` and Privacy Policy at `/privacy`
+- Settings → Policies → Privacy Policy → **Request removals** — a form anyone can use, even without an account
+- Personalised ads and analytics are **off unless the person switches them on**
+- "Download my data" gives people everything Spark holds about them
+- Old data is deleted automatically (see the retention table in the Privacy Policy)
+
+**Safety**
+- Banning someone stops that email signing up again
+- New accounts with the same first name and birthday, or the exact same photo, as a banned account are flagged for review
+- Screening list import (name, birthday) — matches are flagged for a person to review, never banned automatically
+- Investigation view: profile, email, who they swiped on and who swiped on them, reports and flags. Every view is logged
+- Admins cannot read messages
+
+**Admin dashboard** — revenue, members, activity, consent rates; safety review queue; reports; removal requests; ad campaigns with an advertiser report (CSV of totals only); screening list import.
+
+## Selling ads
+
+Advertisers get **totals** — how many times each ad was seen and tapped, per day. Spark never stores who saw or tapped an ad, and never gives advertisers anyone's personal data. Selling dating-app users' personal data is illegal in the UK and EU without explicit consent, and it puts users at risk. Download the report from Admin → Ads → **Advertiser report (CSV)**.
+
+## Taking real payments
+
+Without Stripe keys, the store runs in **test mode** and purchases are free. To take real card payments:
+
+1. Create a [Stripe](https://stripe.com) account.
+2. In Stripe, add a webhook pointing at `https://your-site/api/stripe/webhook` for the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+3. Start Spark with `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `PUBLIC_URL` set.
+
+Coins and Plus are only granted when Stripe's signed webhook confirms the payment, and each payment can only be used once.
+
+## Settings
+
+| Variable                | Default          | What it does                                                                    |
+| ----------------------- | ---------------- | ------------------------------------------------------------------------------- |
+| `PORT`                  | `3000`           | Port to listen on                                                               |
+| `HOST`                  | `0.0.0.0`        | Address to listen on                                                            |
+| `DB_PATH`               | `data/spark.db`  | Where the SQLite database file lives                                            |
+| `NODE_ENV`              | —                | Set to `production` when it's live (turns on secure cookies)                    |
+| `ADMIN_EMAILS`          | —                | Comma-separated emails of accounts that can use the admin dashboard            |
+| `OPERATOR_NAME`         | —                | Your name or company, shown in the Terms and Privacy Policy                     |
+| `CONTACT_EMAIL`         | —                | Where people contact you about privacy, shown in the policies                   |
+| `POLICY_DATE`           | 7 December 2026  | "Last updated" date shown on the policies                                       |
+| `STRIPE_SECRET_KEY`     | —                | Turns on real payments                                                          |
+| `STRIPE_WEBHOOK_SECRET` | —                | Needed with the key above                                                       |
+| `PUBLIC_URL`            | —                | Your site's address, e.g. `https://spark.example.com` (for Stripe return links) |
+| `COOKIE_SECURE`         | on in production | `1` / `0` to force the cookie's `Secure` flag on or off                         |
+| `TRUST_PROXY`           | off              | Number of proxies in front of the app, e.g. `1` on Render, Railway or nginx     |
+| `ALLOWED_ORIGINS`       | —                | Extra origins allowed to send write requests, comma-separated                   |
 
 ## Tests
 
@@ -40,90 +104,52 @@ Demo login after seeding: **demo@spark.test** / **sparkdemo123**. A few demo peo
 npm test
 ```
 
-34 automated tests cover sign-up rules, login, sessions, profile editing, photo uploads, discovery filters, matching, messaging, blocking, reporting, account deletion, rate limiting and the security checks below.
-
-## Settings
-
-| Variable          | Default         | What it does                                                                 |
-| ----------------- | --------------- | ---------------------------------------------------------------------------- |
-| `PORT`            | `3000`          | Port to listen on                                                            |
-| `HOST`            | `0.0.0.0`       | Address to listen on                                                         |
-| `DB_PATH`         | `data/spark.db` | Where the SQLite database file lives                                         |
-| `NODE_ENV`        | —               | Set to `production` when it's live (turns on secure cookies)                 |
-| `COOKIE_SECURE`   | on in production | `1` / `0` to force the cookie's `Secure` flag on or off                      |
-| `TRUST_PROXY`     | off             | Number of proxies in front of the app, e.g. `1` on Render, Railway or nginx  |
-| `ALLOWED_ORIGINS` | —               | Extra origins allowed to send write requests, comma-separated                |
+64 automated tests cover sign-up rules, login, matching, messaging, energy and coins, Super Likes, Boosts, Spark Plus, Stripe checkout and webhooks (including forged and replayed ones), ads and consent, data export, policies, removal requests, bans, ban-evasion checks, screening, moderation, data retention and upgrading an older database.
 
 ## Putting it online
 
-Any host that runs Node works (Render, Railway, Fly.io, a VPS…). Two things matter:
+Any host that runs Node works (Render, Railway, Fly.io, a VPS…):
 
-1. **Keep the database on a persistent disk.** Point `DB_PATH` at it. On hosts that wipe the filesystem on every deploy, you'd lose all accounts otherwise.
+1. **Keep the database on a persistent disk** and point `DB_PATH` at it, or every deploy wipes all accounts.
 2. **Serve it over HTTPS** and set `NODE_ENV=production` and `TRUST_PROXY=1`.
-
-## Security built in
-
-- Passwords hashed with scrypt and a random salt per password
-- Session tokens are random, stored only as SHA-256 hashes, sent in an `HttpOnly`, `SameSite=Lax` cookie, and expire after 30 days
-- Cross-site write requests are refused (Origin / `Sec-Fetch-Site` check)
-- Strict Content-Security-Policy; everything people type is shown with `textContent`, never as HTML
-- Login and sign-up are rate-limited; wrong email and wrong password give the same answer
-- Every query uses bound parameters
-- Private data (email, exact birthday) is never sent to other users
-- Only people in a match can read or send its messages
+3. Set `OPERATOR_NAME`, `CONTACT_EMAIL` and `ADMIN_EMAILS`.
 
 ## Before real people use it
 
-This is a working site, but a dating service with real users also needs things that aren't code:
+- Have a lawyer check the Terms and Privacy Policy for where you operate. They are solid templates, not legal advice.
+- Register with the ICO (UK data protection fee) if you run it as a business.
+- In the UK the sex-offender register isn't public: screening lists have to come from a licensed provider.
+- Someone needs to work through the admin queues (reports, flags, removal requests — reply within one month).
+- Email verification and password reset by email need an email-sending service.
 
-- A **privacy policy and terms of use**. Dating profiles count as sensitive personal data in many places (for example under UK and EU GDPR).
-- Someone to **read reports** — they are saved in the `reports` table, but there's no admin screen yet.
-- **Email verification** and password reset by email (these need an email-sending service).
-- Stronger **age checks** if the law where you operate requires them; this app trusts the birthday people enter.
+## Security built in
+
+- Passwords hashed with scrypt; session tokens stored only as hashes, in an `HttpOnly`, `SameSite=Lax` cookie
+- Cross-site write requests are refused; strict Content-Security-Policy; everything people type is shown as text, never HTML
+- Login, sign-up and the removal form are rate-limited
+- Every query uses bound parameters; uploads are checked by their bytes, not their name
+- Private data (email, exact birthday) is never sent to other users
 
 ## Project layout
 
 ```
 src/
-  server.js    starts the server
-  app.js       all API routes and security middleware
-  db.js        database tables
+  server.js    starts the server and reads settings
+  app.js       all API routes, security, store, ads, admin
+  db.js        database tables and upgrades
+  economy.js   prices, energy and products
+  payments.js  Stripe checkout and webhook checks
+  safety.js    ban-evasion and screening checks
   auth.js      password hashing and sessions
   validate.js  input checks and age maths
   seed.js      demo data
+  legal/       Terms of Service and Privacy Policy templates
 public/
   index.html   page shell
   app.js       the whole front end
   styles.css   styles
-test/
-  api.test.js  automated tests
+test/          automated tests
 ```
-
-## API
-
-All routes are under `/api` and use JSON.
-
-| Method | Path                           | What it does                                  |
-| ------ | ------------------------------ | --------------------------------------------- |
-| POST   | `/auth/register`               | Create an account and log in                  |
-| POST   | `/auth/login`                  | Log in                                        |
-| POST   | `/auth/logout`                 | Log out                                       |
-| GET    | `/me`                          | Your profile                                  |
-| PATCH  | `/me`                          | Update your profile                           |
-| PUT    | `/me/password`                 | Change your password                          |
-| DELETE | `/me`                          | Delete your account (needs `password`)        |
-| PUT    | `/me/photo`                    | Upload a photo (raw image body)               |
-| DELETE | `/me/photo`                    | Remove your photo                             |
-| GET    | `/users/:id/photo`             | Someone's photo                               |
-| GET    | `/discover?min_age=&max_age=`  | Up to 20 people to swipe on                   |
-| POST   | `/swipes`                      | `{ target_id, liked }` — returns any match    |
-| GET    | `/matches`                     | Your matches with their latest message        |
-| GET    | `/matches/:id`                 | One match                                     |
-| DELETE | `/matches/:id`                 | Unmatch                                       |
-| GET    | `/matches/:id/messages?after=` | Messages (newest 200, or those after an id)   |
-| POST   | `/matches/:id/messages`        | `{ body }` — send a message                   |
-| POST   | `/blocks`                      | `{ user_id }` — block someone                 |
-| POST   | `/reports`                     | `{ user_id, reason }` — report and block      |
 
 ## License
 
