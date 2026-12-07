@@ -1,0 +1,21 @@
+{
+  "name": "spark-dating",
+  "version": "1.0.0",
+  "description": "Spark — a small, complete dating site: sign up, swipe, match and chat.",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
+    "seed": "node --disable-warning=ExperimentalWarning src/seed.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "license": "MIT"
+}
